@@ -13,6 +13,11 @@
 
 float GrassWrap < Attribute( "GrassWrap" ); Default( 0.5 ); >;
 
+// The baked light on the ground, seen from above: rgb the light times the coverage, a the coverage (GrassRenderer.GroundLight).
+// Area is the world XY of its corner and one over its size; a size of 0 is none.
+Texture2D GrassGroundLight < Attribute( "GrassGroundLight" ); SrgbRead( false ); >;
+float4 GrassGroundLightArea < Attribute( "GrassGroundLightArea" ); Default4( 0, 0, 0, 0 ); >;
+
 // Cascade shadows without the screen-space contact shadow mask that
 // DirectionalLightShadow::GetVisibility folds in. That mask is built from the depth prepass,
 // which this grass never takes part in, so at every piece of grass it holds the shadowing of
@@ -48,6 +53,17 @@ float3 GrassAmbientFallback( float3 worldPosition, float4 positionSs, float3 nor
 // volume, otherwise the baked probes if the scene has them, otherwise the reflection probes and the flat ambient.
 float3 GrassAmbient( float3 worldPosition, float4 positionSs, float3 normalWs )
 {
+	// On a lightmapped map the ground's light is known exactly, and neither the reflection probes nor the open sky can say
+	// how dark a baked shadow is: grass in one seemed to glow.
+	[branch]
+	if ( GrassGroundLightArea.z > 0.0f )
+	{
+		float2 uv = ( worldPosition.xy - GrassGroundLightArea.xy ) * GrassGroundLightArea.zw;
+		float4 ground = GrassGroundLight.SampleLevel( g_sBilinearClamp, uv, 0 );
+		if ( ground.a > 0.01f )
+			return ground.rgb / ground.a;
+	}
+
 	if ( DDGI::IsEnabled() )
 	{
 		// EvaluateVolumes blends every volume covering the pixel and reports how much of it they

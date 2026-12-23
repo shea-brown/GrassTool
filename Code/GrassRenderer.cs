@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
@@ -191,6 +192,17 @@ public sealed class GrassRenderer : Component, Component.ExecuteInEditor, Compon
 	/// </summary>
 	[Property, Group("General"), Range(0, 4000)]
 	public float CullPadding { get; set; } = 1000.0f;
+
+	/// <summary>
+	/// The baked light on the ground seen from above, for maps with lightmaps: rgb the light times the coverage, a the
+	/// coverage. Grass takes it as its ambient light wherever it covers. Null: the scene's own ambient everywhere.
+	/// </summary>
+	[JsonIgnore, Hide]
+	public Texture GroundLight { get; set; }
+
+	/// <summary>The world XY that <see cref="GroundLight"/> spans.</summary>
+	[JsonIgnore, Hide]
+	public Rect GroundLightArea { get; set; }
 
 	/// <summary>
 	/// Where a renderer kept its definition before it had layers. Still deserialized so that scenes
@@ -476,6 +488,12 @@ public sealed class GrassRenderer : Component, Component.ExecuteInEditor, Compon
 		_commandList.Attributes.Set("GrassBlades", _bladeBuffer);
 		_commandList.Attributes.Set("GrassCameraPos", cameraPosition);
 		_commandList.Attributes.Set("GrassTime", RealTime.Now);
+
+		var groundLit = GroundLight.IsValid() && GroundLightArea.Width > 0.0f && GroundLightArea.Height > 0.0f;
+		_commandList.Attributes.Set("GrassGroundLight", groundLit ? GroundLight : Texture.White);
+		_commandList.Attributes.Set("GrassGroundLightArea", groundLit
+			? new Vector4(GroundLightArea.Left, GroundLightArea.Top, 1.0f / GroundLightArea.Width, 1.0f / GroundLightArea.Height)
+			: Vector4.Zero);
 
 		for (var i = 0; i < Layers.Count; i++)
 			RecordLayer(Layers[i], _layerStates[i], cameraPosition);
